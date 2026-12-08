@@ -1,40 +1,47 @@
+#!/usr/bin/env python3
+"""Your Houseplant's One-Line Review of You — make.fun entry.
+
+A potted plant files its verdict on its owner in a single sentence.
+The program needs nothing from the outside world: it checks the
+review against the bounty rules and drops it into ``entry.txt``
+under the output directory supplied by the environment.
+"""
+
 import os
-import sys
+from pathlib import Path
 
-LINE = "Two stars. Great window, decent playlist, and a watering schedule I can only describe as 'whenever a leaf falls and he panics'."
-MAX_CHARS = 199
+REVIEW = "Two stars. Great window, decent playlist, and a watering schedule I can only describe as 'whenever a leaf falls and he panics'."
+LIMIT = 199
+FALLBACK_DIR = "/output"
 
 
-def validate(text):
-    if not text or not text.strip():
-        raise ValueError("line is blank")
+def resolve_outdir() -> Path:
+    chosen = os.environ.get("MAKEFUN_OUTPUT_DIR", "").strip() or FALLBACK_DIR
+    return Path(chosen)
+
+
+def check_review(text: str) -> None:
+    if not text:
+        raise ValueError("review must not be empty")
     if text != text.strip():
-        raise ValueError("line has leading or trailing whitespace")
-    for ch in text:
-        if ord(ch) < 32 or ord(ch) in (127, 133, 8232, 8233):
-            raise ValueError(
-                "line contains a control or line-separator character U+%04X" % ord(ch)
-            )
-    if "\n" in text or "\r" in text:
-        raise ValueError("line must be a single line")
-    if len(text) > MAX_CHARS:
-        raise ValueError("line is over %d characters" % MAX_CHARS)
-    return text
+        raise ValueError("review must not start or end with a space")
+    if len(text) > LIMIT:
+        raise ValueError("review is longer than the allowed limit")
 
 
-def main():
-    try:
-        line = validate(LINE)
-    except ValueError as exc:
-        print("refusing to write entry: %s" % exc, file=sys.stderr)
-        return 1
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(line + "\n")
+def publish(text: str) -> Path:
+    outdir = resolve_outdir()
+    outdir.mkdir(parents=True, exist_ok=True)
+    dest = outdir / "entry.txt"
+    dest.write_text(text + "\n", encoding="utf-8")
+    return dest
+
+
+def run() -> int:
+    check_review(REVIEW)
+    publish(REVIEW)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(run())
